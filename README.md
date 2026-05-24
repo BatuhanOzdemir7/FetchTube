@@ -1,5 +1,5 @@
 
-# FetchTube 🎵 [or YTSmartCLI]
+# FetchTube 🎵
 
 An advanced, interactive Command Line Interface (CLI) tool designed to preview, manage, and download YouTube videos or audio playlists seamlessly. It features real-time search previews, customizable download directories, and dynamic time-stamped folder organization.
 
