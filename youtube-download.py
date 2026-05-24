@@ -5,7 +5,6 @@ from datetime import datetime
 # Uygulama Durumu (State)
 kuyruk = []
 secili_format = 'mp3'
-# İşletim sisteminin varsayılan "İndirilenler" (Downloads) klasörünü bulur
 varsayilan_indirilenler = os.path.join(os.path.expanduser('~'), 'Downloads')
 kayit_klasoru = varsayilan_indirilenler
 
@@ -13,19 +12,16 @@ def ekrani_temizle():
     os.system('cls' if os.name == 'nt' else 'clear')
 
 def baslik_getir(sorgu):
-    """İndirme yapmadan sadece videonun adını ve linkini çeker."""
     ydl_opts = {
         'quiet': True, 
         'no_warnings': True,
-        'extract_flat': False # Tam bilgiyi çekmek için
+        'extract_flat': False
     }
-    
     arama_sorgusu = sorgu if sorgu.startswith("http") else f"ytsearch1:{sorgu}"
-    
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         try:
             bilgi = ydl.extract_info(arama_sorgusu, download=False)
-            if 'entries' in bilgi:  # Eğer bir arama yapıldıysa ilk sonucu al
+            if 'entries' in bilgi:
                 bilgi = bilgi['entries'][0]
             return bilgi.get('title', 'Bilinmeyen Başlık'), bilgi.get('webpage_url', arama_sorgusu)
         except Exception as e:
@@ -65,46 +61,66 @@ def format_secimi():
         print("=== FORMAT SEÇİMİ ===")
         print(f"Şu anki format: {secili_format.upper()}\n")
         print("1. MP3 (Yalnızca Ses - 192kbps)")
-        print("2. MP4 (Video ve Ses - En İyi Kalite)")
-        print("0. Ana Menüye Dön\n")
+        print("2. MP4 (Video ve Ses - En İyi Kalite)\n")
         
-        secim = input("Seçiminiz: ")
+        secim = input("Seçiminiz (1 veya 2): ")
         if secim == '1':
             secili_format = 'mp3'
             break
         elif secim == '2':
             secili_format = 'mp4'
             break
-        elif secim == '0':
-            break
 
 def ogeleri_ekle():
+    gecici_girdiler = []
+    
     while True:
         ekrani_temizle()
-        print("=== LİNK / İSİM EKLE ===")
-        print("İndirmek istediğiniz linki veya ismi yazın (Çıkmak için boş bırakıp Enter'a basın).\n")
+        print("=== TOPLU LİSTE EKLEME ===")
+        print("Eklenenler (Arama bekliyor):")
+        if gecici_girdiler:
+            for i, g in enumerate(gecici_girdiler):
+                print(f"- {g}")
+        else:
+            print("(Henüz bir şey eklenmedi)")
+            
+        print("\nİndirmek istediğin linki veya ismi yaz.")
+        print("(Listeyi bitirip aramayı başlatmak için HİÇBİR ŞEY YAZMADAN Enter'a bas)\n")
         
         girdi = input("Ekle: ")
         if not girdi.strip():
             break
-            
-        print("\nAranıyor, lütfen bekleyin...")
-        baslik, url = baslik_getir(girdi.strip())
+        gecici_girdiler.append(girdi.strip())
         
-        if baslik:
-            print("-" * 40)
-            print(f"Bulunan Video: {baslik}")
-            print("-" * 40)
-            
-            onay = input("Bu videoyu kuyruğa eklemek istiyor musunuz? (E = Evet / H = Hayır): ").lower()
-            if onay == 'e':
-                # Sadece başlığı ve direkt linki kaydediyoruz ki indirirken tekrar arama yapmasın
-                kuyruk.append({'baslik': baslik, 'url': url})
-                print("\nListeye eklendi!")
+    if gecici_girdiler:
+        ekrani_temizle()
+        print("Lütfen bekle, listedeki öğeler YouTube'da aranıyor...\n")
+        
+        bulunanlar = []
+        for oge in gecici_girdiler:
+            print(f"Aranıyor: {oge} ... ", end="", flush=True)
+            baslik, url = baslik_getir(oge)
+            if baslik:
+                bulunanlar.append({'baslik': baslik, 'url': url})
+                print("BULUNDU!")
             else:
-                print("\nİptal edildi. Başka bir arama yapabilirsiniz.")
+                print("HATA/BULUNAMADI!")
+                
+        print("\n" + "="*40)
+        print("BULUNAN VİDEOLAR:")
+        for i, b in enumerate(bulunanlar):
+            print(f"[{i+1}] {b['baslik']}")
+        print("="*40)
+        
+        if bulunanlar:
+            onay = input("\nBu liste indirme kuyruğuna eklensin mi? (E = Evet / H = Hayır): ").lower()
+            if onay == 'e':
+                kuyruk.extend(bulunanlar)
+                print("\nTüm öğeler ana kuyruğa başarıyla eklendi!")
+            else:
+                print("\nİşlem iptal edildi.")
         else:
-            print("\nVideo bulunamadı veya bir hata oluştu!")
+            print("\nEklenecek geçerli bir sonuç bulunamadı.")
             
         input("\nDevam etmek için Enter'a basın...")
 
@@ -143,11 +159,8 @@ def indirmeyi_baslat():
 
     ekrani_temizle()
     
-    # Tarih ve saat bilgisini alıp klasör adını oluşturuyoruz
     zaman_etiketi = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     tam_hedef_klasor = os.path.join(kayit_klasoru, f"İndirilenler_{zaman_etiketi}")
-    
-    # Klasörü sistemde oluştur
     os.makedirs(tam_hedef_klasor, exist_ok=True)
     
     print(f"İndirme işlemi {secili_format.upper()} formatında başlatılıyor...")
@@ -166,18 +179,19 @@ def indirmeyi_baslat():
             'no_warnings': True
         }
     else:
+        # İŞTE KESİN ÇÖZÜM BURADA: Doğrudan ext=mp4 zorlaması yapıyoruz. WebM'i tamamen reddediyoruz.
         ydl_opts = {
             'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
+            'merge_output_format': 'mp4',
             'outtmpl': os.path.join(tam_hedef_klasor, '%(title)s.%(ext)s'),
             'quiet': False,
-            'no_warnings': True
+            'no_warnings': False
         }
 
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         for oge in kuyruk:
             try:
                 print(f"\nİndiriliyor: {oge['baslik']}")
-                # Artık tekrar arama yapmıyor, doğrudan bulduğumuz linki indiriyoruz
                 ydl.download([oge['url']])
             except Exception as e:
                 print(f"Hata oluştu ({oge['baslik']}): {e}")
@@ -194,7 +208,7 @@ def indirmeyi_baslat():
 while True:
     ekrani_temizle()
     print("="*40)
-    print("   YOUTUBE İNDİRİCİ v3.0 (GELİŞMİŞ)")
+    print("   YOUTUBE İNDİRİCİ v5.0 (KESİN MP4)")
     print("="*40)
     print(f"Seçili Format: [{secili_format.upper()}]")
     print(f"Kuyruktaki Öğe Sayısı: {len(kuyruk)}")
